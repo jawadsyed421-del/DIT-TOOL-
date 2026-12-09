@@ -2,7 +2,7 @@
   Writes config.js with the Supabase keys.
   - On Vercel: reads the environment variables SUPABASE_URL and SUPABASE_ANON_KEY
     (Vercel → Project → Settings → Environment Variables).
-  - On your computer (for the Android build): reads them from a .env.local file in the project folder
+  - On your computer (for the Android build): reads them from a .env (or .env.local) file in the project folder
     (this file is not uploaded to GitHub).
   If no keys are found, config.js is left empty and the app runs in this-device-only mode.
 */
@@ -20,7 +20,7 @@ function readEnvFile(file) {
   return out;
 }
 
-const local = readEnvFile(path.join(root, ".env.local"));
+const local = { ...readEnvFile(path.join(root, ".env")), ...readEnvFile(path.join(root, ".env.local")) };
 const url = (process.env.SUPABASE_URL || local.SUPABASE_URL || "").trim();
 const key = (process.env.SUPABASE_ANON_KEY || local.SUPABASE_ANON_KEY || "").trim();
 

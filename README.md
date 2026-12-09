@@ -60,7 +60,7 @@ Every push to GitHub updates the site automatically.
 
 ## Rebuilding the Android app after changes
 
-The Android app needs the same keys. Create a file called `.env.local` in the project folder (it is never uploaded to GitHub):
+The Android app needs the same keys. Paste them into the `.env` file in the project folder (it is never uploaded to GitHub):
 
 ```
 SUPABASE_URL=https://abcd1234.supabase.co
