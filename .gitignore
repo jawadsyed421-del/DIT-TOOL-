@@ -1,0 +1,10 @@
+# Android build stuff (rebuilt from source)
+android-app/node_modules/
+android-app/www/
+android-app/.certs/
+android-app/android/.gradle/
+android-app/android/app/build/
+android-app/android/build/
+android-app/android/local.properties
+android-app/android/capacitor-cordova-android-plugins/build/
+.claude/

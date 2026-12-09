@@ -1,0 +1,6 @@
+{
+  "appId": "in.dit.toolmanager",
+  "appName": "DIT Tool Manager",
+  "webDir": "www",
+  "android": { "adjustMarginsForEdgeToEdge": "force", "backgroundColor": "#070d1f" }
+}
