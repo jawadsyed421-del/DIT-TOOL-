@@ -511,3 +511,36 @@ render();
 
 /* hide the "download Android app" card when already inside the Android app */
 if (window.Capacitor?.isNativePlatform?.()) { const c = document.getElementById("androidCard"); if (c) c.hidden = true; }
+
+/* ---------- save history / undo ---------- */
+if (window.Cloud?.enabled) $("#historyCard").hidden = false;
+$("#historyBtn").onclick = async () => {
+  openModal(`<h2>Save history</h2><div class="muted">Loading…</div>`);
+  let rows;
+  try { rows = await Cloud.history(); }
+  catch (e) {
+    $("#modalBody").innerHTML = `<h2>Save history</h2><p class="muted">Couldn't load the history. Make sure <b>supabase/history.sql</b> has been run in Supabase.<br><br>${esc(e?.message || e)}</p>`;
+    return;
+  }
+  const when = (iso) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  const list = rows.map((r, i) => {
+    const tools = r.data?.tools || [];
+    const spent = tools.reduce((a, t) => a + stats(t).spent, 0);
+    const names = tools.map((t) => t.name).slice(0, 4).join(", ") + (tools.length > 4 ? ` +${tools.length - 4} more` : "");
+    return `<div class="list-row">
+      <div style="min-width:0"><strong>${when(r.saved_at)}</strong> · <span class="muted">${esc(r.data?.savedBy || "Unknown device")}</span>
+        <div class="muted">${tools.length} tool${tools.length === 1 ? "" : "s"} · ${money(spent)}${names ? " · " + esc(names) : ""}</div></div>
+      ${i === 0 ? `<span class="chip active">Current</span>` : `<button class="act-btn" data-restore="${r.id}">↺ Restore</button>`}
+    </div>`;
+  }).join("");
+  $("#modalBody").innerHTML = `<h2>Save history</h2><div class="muted" style="margin-bottom:12px">Newest first. Restoring makes that version the current one on every device (the current version stays in this list, so you can undo the restore too).</div>${list || `<div class="empty">No saves yet.</div>`}`;
+  $$("[data-restore]").forEach((b) => (b.onclick = () => {
+    const r = rows.find((x) => String(x.id) === b.dataset.restore);
+    const n = r.data?.tools?.length || 0;
+    if (!confirm(`Restore the version from ${when(r.saved_at)} (${n} tool${n === 1 ? "" : "s"})?`)) return;
+    closeModal(); // first, so no waiting cloud update lands on top of the restored data
+    state = JSON.parse(JSON.stringify(r.data));
+    if (!Array.isArray(state.tools)) state.tools = [];
+    save(); toast("Earlier version restored");
+  }));
+};

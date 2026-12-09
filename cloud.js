@@ -21,6 +21,11 @@
   let deferred = null; // newer cloud data waiting for the open popup to close
   let live = false; // realtime connection is up
 
+  // which device made a save (shown in the history list)
+  const DEVICE = window.Capacitor?.isNativePlatform?.() ? "Android app"
+    : /Android|iPhone|iPad/i.test(navigator.userAgent) ? "Website (phone)" : "Website (computer)";
+  function stamp() { state.savedBy = DEVICE; state.savedAt = new Date().toISOString(); return state; }
+
   function readMeta() {
     try { return JSON.parse(localStorage.getItem(META_KEY)) || { version: 0, dirty: false }; }
     catch { return { version: 0, dirty: false }; }
@@ -58,7 +63,7 @@
       if (error) throw error;
       if (!data) {
         // very first run: create the shared row with whatever is on this device
-        const ins = await client.from("app_state").insert({ id: ROW_ID, data: state, version: 1 }).select("version").single();
+        const ins = await client.from("app_state").insert({ id: ROW_ID, data: stamp(), version: 1 }).select("version").single();
         if (ins.error) throw ins.error;
         meta.version = 1; meta.dirty = false; writeMeta();
       } else if (!ready && meta.dirty && data.version === meta.version) {
@@ -89,7 +94,7 @@
     try {
       const next = meta.version + 1;
       const { data, error } = await client.from("app_state")
-        .update({ data: state, version: next, updated_at: new Date().toISOString() })
+        .update({ data: stamp(), version: next, updated_at: new Date().toISOString() })
         .eq("id", ROW_ID).eq("version", meta.version)
         .select("version");
       if (error) throw error;
@@ -133,7 +138,13 @@
   }
 
   function init() {
-    if (!enabled) return;
+    if (!enabled) {
+      // no Supabase keys reached this copy: make that obvious instead of silently saving only here
+      setStatus("error", "This device only");
+      const el = document.getElementById("syncStatus");
+      if (el) el.title = "Not connected to the online database. Data is saved only on this device. (Website: add SUPABASE_URL and SUPABASE_ANON_KEY in Vercel, then Redeploy.)";
+      return;
+    }
     client = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { persistSession: false } });
     setStatus("busy", "Loading…");
     pull();
@@ -157,8 +168,17 @@
     setInterval(() => { if (document.visibilityState === "visible") pull({ quiet: false }); }, 20000);
   }
 
+  // last saves kept by the database (needs supabase/history.sql)
+  async function history() {
+    const { data, error } = await client.from("app_state_history")
+      .select("id, version, saved_at, data").order("id", { ascending: false }).limit(40);
+    if (error) throw error;
+    return data;
+  }
+
   window.Cloud = {
     enabled,
+    history,
     queuePush,
     applyDeferred() {
       if (!deferred) return;
