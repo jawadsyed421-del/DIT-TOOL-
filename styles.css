@@ -239,3 +239,22 @@ body { padding-top: env(safe-area-inset-top); }
 .table td { white-space: nowrap; }
 .table td:has(> .row-actions), .table th:last-child:empty { position: sticky; right: 0; background: var(--navy-1); box-shadow: -10px 0 12px -6px rgba(0, 0, 0, 0.5); }
 .card .table td:has(> .row-actions) { background: #101b39; }
+
+/* ---------- ADMIN LOGIN ---------- */
+body.locked { overflow: hidden; }
+body.locked .nav, body.locked .container { visibility: hidden; }
+.login-screen { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; overflow-y: auto;
+  background: var(--navy-0); background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px), radial-gradient(800px 500px at 80% 0%, rgba(37, 99, 235, 0.3), transparent 60%); background-size: 22px 22px, auto; }
+.login-screen[hidden] { display: none; }
+.login-card { width: 100%; max-width: 420px; background: rgba(17, 29, 61, 0.85); border: 1px solid var(--line); border-radius: 24px; padding: 32px 28px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); }
+.login-logo { align-self: center; height: 70px; background: #e9ecf2; padding: 10px 18px; border-radius: 16px; box-sizing: content-box; }
+.login-card .pill-badge { align-self: center; }
+.login-title { margin: 4px 0 0; font-size: 30px; letter-spacing: -1px; text-align: center; }
+.login-card > .muted { text-align: center; margin: 0; }
+.login-btn { justify-content: center; width: 100%; padding: 14px; margin-top: 4px; }
+.login-btn:disabled { opacity: 0.7; }
+.login-error { color: #fca5a5; font-size: 14px; }
+.login-error:empty { display: none; }
+.pw-wrap { position: relative; }
+.pw-wrap input { padding-right: 70px; }
+.pw-toggle { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: 0; color: var(--blue-light); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; padding: 6px; }

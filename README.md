@@ -79,3 +79,13 @@ copy app\build\outputs\apk\debug\app-debug.apk ..\..\downloads\DIT-Tool-Manager.
 ```
 
 Needs Android Studio installed (uses its Java 21: set `JAVA_HOME` to `C:\Program Files\Android\Android Studio1\jbr`).
+
+## Admin login
+
+Only the admin can open the app or the website. The password is kept by Supabase, never in this code.
+
+1. Supabase → **Authentication → Users → Add user → Create new user**: admin email + password, tick **Auto Confirm User**.
+2. Supabase → **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up".
+3. Supabase → **SQL Editor**: run `supabase/admin-login.sql`.
+
+To change the password later: Authentication → Users → the admin → **Reset password** / send password recovery.

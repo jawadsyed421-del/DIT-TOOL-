@@ -1,6 +1,7 @@
 /*
-  Cloud sync for DIT Tool Manager (Supabase). No login: the app opens straight away.
+  Cloud sync + admin login for DIT Tool Manager (Supabase).
   - All data lives in one row (id = "dit") of the app_state table, so the website and the phone app show the same data.
+  - Admin login: only the signed-in admin (a user created in Supabase → Authentication) can read or save.
   - Each save sends the whole data with a version number. If another device saved first, we load the latest
     data instead of overwriting it.
   - If there is no internet, changes stay on this device and are sent when the connection is back.
@@ -56,7 +57,7 @@
   }
 
   async function pull({ quiet = true } = {}) {
-    if (pushing) return;
+    if (!signedIn || pushing) return;
     if (meta.dirty && ready) return push(); // send offline changes first
     try {
       const { data, error } = await client.from("app_state").select("data, version").eq("id", ROW_ID).maybeSingle();
@@ -87,6 +88,7 @@
   function setOk() { setStatus("ok", live ? "Live" : "Synced"); }
 
   async function push() {
+    if (!signedIn) return;
     if (!ready) return pull();
     if (pushing) { queuePush(); return; }
     pushing = true;
@@ -131,6 +133,9 @@
     const msg = String(e?.message || e);
     if (!navigator.onLine || /fetch|network/i.test(msg)) {
       setStatus("offline", meta.dirty ? "Offline · will sync" : "Offline");
+    } else if (/jwt|token|row-level security|permission denied/i.test(msg)) {
+      setStatus("error", "Signed out");
+      client.auth.signOut().finally(onSignedOut); // session expired or not allowed: ask to sign in again
     } else {
       setStatus("error", "Sync error");
       toast("Sync problem: " + msg);
@@ -145,12 +150,51 @@
       if (el) el.title = "Not connected to the online database. Data is saved only on this device. (Website: add SUPABASE_URL and SUPABASE_ANON_KEY in Vercel, then Redeploy.)";
       return;
     }
-    client = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { persistSession: false } });
+    client = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
+      auth: { persistSession: true, autoRefreshToken: true, storageKey: "dit-tool-manager-auth" },
+    });
+    setupLogin();
+
+    // backups for live updates: check when the app comes back on screen, when internet returns, and every 20 seconds
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pull({ quiet: false }); });
+    window.addEventListener("online", () => pull());
+    window.addEventListener("offline", () => setStatus("offline", meta.dirty ? "Offline · will sync" : "Offline"));
+    setInterval(() => { if (document.visibilityState === "visible") pull({ quiet: false }); }, 20000);
+
+    client.auth.getSession().then(({ data }) => {
+      if (data.session?.user) onSignedIn(data.session.user);
+      else showLogin();
+    });
+    client.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT" || (!session && signedIn)) onSignedOut();
+    });
+  }
+
+  /* ---------- admin login ---------- */
+  let signedIn = false;
+  let channel = null;
+
+  function showLogin() {
+    document.body.classList.add("locked");
+    document.getElementById("loginScreen").hidden = false;
+    setStatus("error", "Signed out");
+    setTimeout(() => document.querySelector("#loginForm [name=email]")?.focus(), 50);
+  }
+  function hideLogin() {
+    document.body.classList.remove("locked");
+    document.getElementById("loginScreen").hidden = true;
+  }
+
+  function onSignedIn(user) {
+    if (signedIn) return;
+    signedIn = true;
+    hideLogin();
+    document.getElementById("accountCard").hidden = false;
+    document.getElementById("accountEmail").textContent = user.email;
     setStatus("busy", "Loading…");
     pull();
-
     // instant updates: get told the moment another device saves
-    client.channel("app_state_dit")
+    channel = client.channel("app_state_dit")
       .on("postgres_changes", { event: "*", schema: "public", table: "app_state", filter: "id=eq." + ROW_ID }, (payload) => {
         const v = payload.new?.version;
         if (v && v !== meta.version) pull({ quiet: false });
@@ -160,12 +204,48 @@
         if (live) pull({ quiet: false }); // catch anything missed while (re)connecting
         else if (ready && navigator.onLine) setOk();
       });
+  }
 
-    // backups: check when the app comes back on screen, when internet returns, and every 20 seconds
-    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pull({ quiet: false }); });
-    window.addEventListener("online", () => pull());
-    window.addEventListener("offline", () => setStatus("offline", meta.dirty ? "Offline · will sync" : "Offline"));
-    setInterval(() => { if (document.visibilityState === "visible") pull({ quiet: false }); }, 20000);
+  function onSignedOut() {
+    signedIn = false; ready = false; live = false;
+    if (channel) { client.removeChannel(channel); channel = null; }
+    // don't leave DIT's data readable on this device after signing out
+    state = { tools: [] };
+    localStorage.removeItem(STORE_KEY);
+    meta = { version: 0, dirty: false }; writeMeta();
+    render();
+    document.getElementById("accountCard").hidden = true;
+    showLogin();
+  }
+
+  function setupLogin() {
+    const form = document.getElementById("loginForm");
+    const err = document.getElementById("loginError");
+    const pw = form.querySelector("[name=password]");
+    document.getElementById("pwToggle").onclick = (e) => {
+      pw.type = pw.type === "password" ? "text" : "password";
+      e.target.textContent = pw.type === "password" ? "Show" : "Hide";
+    };
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = form.querySelector(".login-btn");
+      err.textContent = "";
+      btn.disabled = true; btn.textContent = "Signing in…";
+      const { data, error } = await client.auth.signInWithPassword({ email: form.email.value.trim(), password: pw.value });
+      btn.disabled = false; btn.textContent = "Sign in →";
+      if (error) {
+        err.textContent = /invalid/i.test(error.message) ? "Wrong email or password."
+          : /fetch|network/i.test(error.message) ? "No internet connection." : error.message;
+        return;
+      }
+      pw.value = "";
+      onSignedIn(data.user);
+    });
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      if (meta.dirty && !confirm("Some changes haven't reached the cloud yet (no internet). Sign out anyway? They will be lost.")) return;
+      await client.auth.signOut();
+      onSignedOut();
+    });
   }
 
   // last saves kept by the database (needs supabase/history.sql)
