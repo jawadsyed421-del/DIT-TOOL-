@@ -190,6 +190,8 @@
     signedIn = true;
     hideLogin();
     document.getElementById("accountCard").hidden = false;
+    document.getElementById("headerLogoutBtn").hidden = false;
+    document.getElementById("headerLogoutBtn").title = "Sign out (" + user.email + ")";
     document.getElementById("accountEmail").textContent = user.email;
     setStatus("busy", "Loading…");
     pull();
@@ -215,6 +217,7 @@
     meta = { version: 0, dirty: false }; writeMeta();
     render();
     document.getElementById("accountCard").hidden = true;
+    document.getElementById("headerLogoutBtn").hidden = true;
     showLogin();
   }
 
@@ -241,11 +244,15 @@
       pw.value = "";
       onSignedIn(data.user);
     });
-    document.getElementById("logoutBtn").addEventListener("click", async () => {
-      if (meta.dirty && !confirm("Some changes haven't reached the cloud yet (no internet). Sign out anyway? They will be lost.")) return;
+    const logout = async () => {
+      if (meta.dirty) {
+        if (!confirm("Some changes haven't reached the cloud yet (no internet). Sign out anyway? They will be lost.")) return;
+      } else if (!confirm("Sign out of DIT Tool Manager?")) return;
       await client.auth.signOut();
       onSignedOut();
-    });
+    };
+    document.getElementById("logoutBtn").addEventListener("click", logout);
+    document.getElementById("headerLogoutBtn").addEventListener("click", logout);
   }
 
   // last saves kept by the database (needs supabase/history.sql)

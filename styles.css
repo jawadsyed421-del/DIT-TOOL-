@@ -258,3 +258,9 @@ body.locked .nav, body.locked .container { visibility: hidden; }
 .pw-wrap { position: relative; }
 .pw-wrap input { padding-right: 70px; }
 .pw-toggle { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: 0; color: var(--blue-light); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; padding: 6px; }
+
+/* ---------- HEADER SIGN OUT ---------- */
+.signout-btn { display: inline-flex; align-items: center; gap: 6px; background: transparent; border: 1.5px solid rgba(15, 23, 42, 0.18); color: #334155; font: inherit; font-size: 13px; font-weight: 700; padding: 8px 14px; border-radius: 999px; cursor: pointer; white-space: nowrap; transition: background 0.15s, color 0.15s, border-color 0.15s; }
+.signout-btn:hover { background: #fee2e2; border-color: #fca5a5; color: #b91c1c; }
+.signout-btn[hidden] { display: none; }
+@media (max-width: 860px) { .signout-btn { order: 2; padding: 8px 10px; } .signout-btn span { display: none; } }
