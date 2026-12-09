@@ -8,3 +8,5 @@ android-app/android/build/
 android-app/android/local.properties
 android-app/android/capacitor-cordova-android-plugins/build/
 .claude/
+.env.local
+.env

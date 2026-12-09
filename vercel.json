@@ -1,4 +1,6 @@
 {
+  "buildCommand": "node scripts/make-config.js",
+  "outputDirectory": ".",
   "cleanUrls": true,
   "headers": [
     { "source": "/downloads/(.*).apk", "headers": [{ "key": "Content-Type", "value": "application/vnd.android.package-archive" }] }
