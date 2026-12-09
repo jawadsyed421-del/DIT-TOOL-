@@ -22,3 +22,10 @@ create policy "app can update" on public.app_state for update to anon using (id 
 
 -- The whole data row can never be deleted from the app.
 revoke delete, truncate on public.app_state from anon, authenticated;
+
+-- Live updates: let the app be told the moment the data changes (website <-> phone in about a second).
+do $$
+begin
+  alter publication supabase_realtime add table public.app_state;
+exception when duplicate_object then null;
+end $$;

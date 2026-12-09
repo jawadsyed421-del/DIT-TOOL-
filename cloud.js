@@ -4,6 +4,8 @@
   - Each save sends the whole data with a version number. If another device saved first, we load the latest
     data instead of overwriting it.
   - If there is no internet, changes stay on this device and are sent when the connection is back.
+  - Live updates: Supabase Realtime tells every open copy (website or phone app) the moment the data changes,
+    so the other device updates within about a second. A check every 20 seconds is the backup.
 */
 (function () {
   const cfg = window.DIT_CONFIG || {};
@@ -17,6 +19,7 @@
   let pushTimer = null;
   let pushing = false;
   let deferred = null; // newer cloud data waiting for the open popup to close
+  let live = false; // realtime connection is up
 
   function readMeta() {
     try { return JSON.parse(localStorage.getItem(META_KEY)) || { version: 0, dirty: false }; }
@@ -70,11 +73,13 @@
         if (!quiet && ready) toast("Updated with the latest data");
       }
       ready = true;
-      setStatus("ok", "Synced");
+      setOk();
     } catch (e) {
       handleError(e);
     }
   }
+
+  function setOk() { setStatus("ok", live ? "Live" : "Synced"); }
 
   async function push() {
     if (!ready) return pull();
@@ -95,12 +100,12 @@
         pushing = false;
         meta.dirty = false;
         applyRemote(latest.data.data, latest.data.version);
-        setStatus("ok", "Synced");
+        setOk();
         alert("This data was changed on another device at the same time.\nThe latest version has been loaded — please check and redo your last change if it's missing.");
         return;
       }
       meta.version = next; meta.dirty = false; writeMeta();
-      setStatus("ok", "Synced");
+      setOk();
     } catch (e) {
       handleError(e);
     } finally {
@@ -133,11 +138,23 @@
     setStatus("busy", "Loading…");
     pull();
 
-    // keep devices in step: check when the app comes back on screen, when internet returns, and every minute
+    // instant updates: get told the moment another device saves
+    client.channel("app_state_dit")
+      .on("postgres_changes", { event: "*", schema: "public", table: "app_state", filter: "id=eq." + ROW_ID }, (payload) => {
+        const v = payload.new?.version;
+        if (v && v !== meta.version) pull({ quiet: false });
+      })
+      .subscribe((status) => {
+        live = status === "SUBSCRIBED";
+        if (live) pull({ quiet: false }); // catch anything missed while (re)connecting
+        else if (ready && navigator.onLine) setOk();
+      });
+
+    // backups: check when the app comes back on screen, when internet returns, and every 20 seconds
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pull({ quiet: false }); });
     window.addEventListener("online", () => pull());
     window.addEventListener("offline", () => setStatus("offline", meta.dirty ? "Offline · will sync" : "Offline"));
-    setInterval(() => { if (document.visibilityState === "visible") pull({ quiet: false }); }, 60000);
+    setInterval(() => { if (document.visibilityState === "visible") pull({ quiet: false }); }, 20000);
   }
 
   window.Cloud = {
